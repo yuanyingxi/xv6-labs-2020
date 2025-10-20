@@ -121,6 +121,10 @@ panic(char *s)
   printf("panic: ");
   printf(s);
   printf("\n");
+
+  // insert the backtrace function call here
+  backtrace();
+
   panicked = 1; // freeze uart output from other CPUs
   for(;;)
     ;
@@ -132,3 +136,18 @@ printfinit(void)
   initlock(&pr.lock, "pr");
   pr.locking = 1;
 }
+
+
+// add function of lab4
+void backtrace(void) {
+    struct proc *p = myproc();
+    uint64 fp = r_fp();
+
+    printf("backtrace:\n");
+    while (fp >= (uint64)p->kstack && fp < (uint64)p->kstack + 4096) {  // 内核栈大小是 4096 字节
+        uint64 ra = *(uint64*)(fp + 8);
+        printf("%p\n", ra);
+        fp = *(uint64*)fp; // 上一帧的 fp
+    }
+}
+

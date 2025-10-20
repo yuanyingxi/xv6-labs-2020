@@ -84,7 +84,8 @@ LD = $(TOOLPREFIX)ld
 OBJCOPY = $(TOOLPREFIX)objcopy
 OBJDUMP = $(TOOLPREFIX)objdump
 
-CFLAGS = -Wall -Werror -O -fno-omit-frame-pointer -ggdb
+# CFLAGS = -Wall -Werror -O -fno-omit-frame-pointer -ggdb
+CFLAGS += -g -O0 -fno-omit-frame-pointer
 
 ifdef LAB
 LABUPPER = $(shell echo $(LAB) | tr a-z A-Z)
