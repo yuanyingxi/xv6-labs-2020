@@ -103,4 +103,11 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
+  int alarm_interval;          // alarming internel
+  void (*alarm_handler)();     // define the address of the alarm callback function, have the kernel switch to this function and execute when the time arrives
+  int ticks_count;             // record the number of ticks
+  int is_alarming;             // judge whether the alarm handler is running
+
+  struct trapframe* alarm_trapframe;  // save previous trapframe，used by sys_sigreturn function to recover original registers contents
 };

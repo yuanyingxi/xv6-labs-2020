@@ -99,3 +99,21 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
+// add funtions of lab4
+uint64
+sys_sigalarm(void) {
+  if(argint(0, &myproc()->alarm_interval) < 0 ||
+    argaddr(1, (uint64*)&myproc()->alarm_handler) < 0)
+    return -1;
+
+  return 0;
+}
+
+uint64
+sys_sigreturn(void) {
+  // recover the trapframe before alarm handler
+  memmove(myproc()->trapframe, myproc()->alarm_trapframe, sizeof(struct trapframe));
+  myproc()->is_alarming = 0;
+  return 0;
+}
