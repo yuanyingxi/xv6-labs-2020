@@ -66,9 +66,9 @@ usertrap(void)
 
     syscall();
   } else if((which_dev = devintr()) != 0){
-    // ok
+    // okz
   }  else if (r_scause() == 13 || r_scause() == 15) {
-    printf("usertrap(): r_scause(): %d\n", r_scause());
+    // printf("usertrap(): r_scause(): %d\n", r_scause());
     // deal with the page fault
     uint64 fault_va = r_stval();  
     char* pa;
@@ -78,11 +78,11 @@ usertrap(void)
       if(mappages(p->pagetable, PGROUNDDOWN(fault_va), PGSIZE, (uint64)pa, PTE_R | PTE_W | PTE_X | PTE_U) != 0) {
           kfree(pa);
           p->killed = 1;
-      }
+      } 
     } else {
-    printf("usertrap(): unexpected scause %p pid=%d\n", r_scause(), p->pid);
-    printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
-    p->killed = 1;
+      printf("usertrap(): unexpected scause %p pid=%d\n", r_scause(), p->pid);
+      printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
+      p->killed = 1;
     }
   }
   if(p->killed)

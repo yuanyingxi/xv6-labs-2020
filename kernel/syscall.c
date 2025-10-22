@@ -68,6 +68,26 @@ int
 argaddr(int n, uint64 *ip)
 {
   *ip = argraw(n);
+  struct proc* p = myproc();
+
+  // deal with sbrk function deliver the effective address to the system call
+  if (walkaddr(p->pagetable, *ip) == 0) {  // if the address is not mapped yet
+    if (PGROUNDUP(p->trapframe->sp) - 1 < *ip && *ip < p->sz) {
+      char* pa = kalloc();
+      if (pa == 0) {
+        return -1;
+      }
+      memset(pa, 0, PGSIZE);
+
+      if (mappages(p->pagetable, PGROUNDDOWN(*ip), PGSIZE, (uint64)pa, PTE_R | PTE_W | PTE_X | PTE_U) != 0) {
+        kfree(pa);
+        return -1;
+    }
+  } else {
+      return -1;
+    }
+  }
+
   return 0;
 }
 
