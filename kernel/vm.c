@@ -311,7 +311,7 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
   pte_t *pte;
   uint64 pa, i;
   uint flags;
-  char *mem;
+//   char *mem;			//用不到了，去掉，避免编译报错
 
   for(i = 0; i < sz; i += PGSIZE){
     if((pte = walk(old, i, 0)) == 0)
@@ -319,14 +319,20 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
     if((*pte & PTE_V) == 0)
       panic("uvmcopy: page not present");
     pa = PTE2PA(*pte);
-    flags = PTE_FLAGS(*pte);
-    if((mem = kalloc()) == 0)
-      goto err;
-    memmove(mem, (char*)pa, PGSIZE);
-    if(mappages(new, i, PGSIZE, (uint64)mem, flags) != 0){
-      kfree(mem);
-      goto err;
-    }
+
+    // 清除父进程中所有PTE的PTE_W位，并且设置PTE_COW位，表示所在页是一个写时复制页（多个进程引用同个物理页）
+    // 如果该页本身就是不可写（只读），则不会添加这个标志位
+    if (*pte & PTE_W)
+        *pte = (*pte & ~PTE_W) | PTE_F;
+
+    flags = PTE_FLAGS(*pte);        //获取当前父进程pte的标志位
+
+    //将父进程映射的物理页直接map到子进程中，权限保持和父进程一致（注意现在都是不可写，而且原本是可写的页会有新增的PTE_COW写时复制标志）
+    if (mappages(new, i, PGSIZE, (uint64)pa, flags) != 0)
+        goto err;
+
+    krefpage((void*)pa);         //映射的物理页的引用数+1
+
   }
   return 0;
 
@@ -334,6 +340,7 @@ uvmcopy(pagetable_t old, pagetable_t new, uint64 sz)
   uvmunmap(new, 0, i / PGSIZE, 1);
   return -1;
 }
+
 
 // mark a PTE invalid for user access.
 // used by exec for the user stack guard page.
@@ -357,8 +364,12 @@ copyout(pagetable_t pagetable, uint64 dstva, char *src, uint64 len)
   uint64 n, va0, pa0;
 
   while(len > 0){
+    if (uvmcheckcowpage(dstva))     //检查每一个页是否为COW页
+            uvmcowcopy(dstva);
+
     va0 = PGROUNDDOWN(dstva);
-    pa0 = walkaddr(pagetable, va0);
+    pa0 = walkaddr(pagetable, va0); // 物理地址
+
     if(pa0 == 0)
       return -1;
     n = PGSIZE - (dstva - va0);

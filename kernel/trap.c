@@ -49,6 +49,8 @@ usertrap(void)
   
   // save user program counter.
   p->trapframe->epc = r_sepc();
+
+  uint64 cause = r_scause();
   
   if(r_scause() == 8){
     // system call
@@ -67,6 +69,10 @@ usertrap(void)
     syscall();
   } else if((which_dev = devintr()) != 0){
     // ok
+  } else if ((r_scause() == 13 || r_scause() == 15) && uvmcheckcowpage(r_stval())) {
+      // 发生页面错误，并且检测出错误是写时复制机制导致的页面不可写，则执行写时复制
+      if (uvmcowcopy(r_stval()) == -1)
+          p->killed = 1;
   } else {
     printf("usertrap(): unexpected scause %p pid=%d\n", r_scause(), p->pid);
     printf("            sepc=%p stval=%p\n", r_sepc(), r_stval());
@@ -218,3 +224,37 @@ devintr()
   }
 }
 
+//检查虚拟地址所在页是否是COW页
+int uvmcheckcowpage(uint64 va) {
+    pte_t* pte;
+    struct proc* p = myproc();
+
+    return va < p->sz
+        && ((pte = walk(p->pagetable, va, 0)) != 0)
+        && (*pte & PTE_V)
+        && (*pte & PTE_F);
+    //地址在进程内存范围内  &&  地址有映射  && 地址有效且是COW页
+}
+
+int uvmcowcopy(uint64 va) {
+    pte_t* pte;
+    struct proc* p = myproc();
+
+    if ((pte = walk(p->pagetable, va, 0)) == 0)     //获取虚拟地址的页表项
+        panic("uvmcowcopy: walk");
+
+    uint64 pa = PTE2PA(*pte);                     //获取映射的物理地址
+    uint64 new = (uint64)kcopy_n_deref((void*)pa);  //获取新分配的物理页（如果原本的物理页引用数为1，则获取到的还是原本的物理页）
+    if (new == 0)       //内存不足的情况
+        return -1;
+
+    //修改新的映射，若当前页有COW标识，权限修改为可写，清除COW标识
+    uint64 flags = PTE_FLAGS(*pte);
+    if (*pte & PTE_F)
+        flags = (PTE_FLAGS(*pte) | PTE_W) & ~PTE_F;
+    uvmunmap(p->pagetable, PGROUNDDOWN(va), 1, 0);              //清除旧的映射
+    if (mappages(p->pagetable, va, 1, new, flags) == -1)        //新的映射
+        panic("uvmcowcopy: mappages");
+
+    return 0;
+}
