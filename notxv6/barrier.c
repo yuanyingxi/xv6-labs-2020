@@ -30,6 +30,28 @@ barrier()
   // Block until all threads have called barrier() and
   // then increment bstate.round.
   //
+  // 加锁
+  pthread_mutex_lock(&bstate.barrier_mutex);
+
+  // 每当一个线程调用，就将当前已到达线程数 +1
+  if (++bstate.nthread < nthread)
+    // 如果当前还没有所有线程都到达
+    // 则让当前线程等待在条件变量上
+    // 等待最后一个线程发出唤醒信号
+    pthread_cond_wait(&bstate.barrier_cond, &bstate.barrier_mutex);
+  else {
+    // 否则，说明所有线程都已到达屏障点
+    // 重置计数器，为下一轮同步做准备
+    bstate.nthread = 0;
+
+    // 记录已完成一次同步轮次
+    bstate.round++;
+
+    // 唤醒所有在条件变量上等待的线程
+    pthread_cond_broadcast(&bstate.barrier_cond);
+  }
+  // 解锁互斥锁，允许其他线程访问 bstate
+  pthread_mutex_unlock(&bstate.barrier_mutex);
   
 }
 
