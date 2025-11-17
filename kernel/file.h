@@ -26,7 +26,8 @@ struct inode {
   short minor;
   short nlink;
   uint size;
-  uint addrs[NDIRECT+1];
+  // uint addrs[NDIRECT+1];
+  uint addrs[NDIRECT+2];   // 直接块减少一个，增加了一个二级间接块地址
 };
 
 // map major device number to device functions.

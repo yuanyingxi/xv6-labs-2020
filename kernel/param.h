@@ -15,5 +15,6 @@
 #define NBUF         (MAXOPBLOCKS*3)  // size of disk block cache
 #define FSSIZE       200000  // size of file system in blocks
 #define MAXPATH      128   // maximum file path name
+#define MAX_SYMLINK_DEPTH 10  // 定义符号链接递归跟随的最大深度，如果超过 10 层仍然是符号链接，内核会报错，避免死循环
 
 
