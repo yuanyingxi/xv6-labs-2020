@@ -24,6 +24,7 @@
         "cinttypes": "c",
         "cstdint": "c",
         "typeinfo": "c",
-        "stdarg.h": "c"
+        "stdarg.h": "c",
+        "param.h": "c"
     }
 }
